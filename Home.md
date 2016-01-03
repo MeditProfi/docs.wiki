@@ -1,0 +1,7 @@
+Welcome to [MeditProfi](http://www.meditprofi.ru) open-source products Wiki
+
+### Contents
+* About 
+* Solution diagrams & description
+* Building, installing and operation of VIDI Playout BalthasarLive
+* BalthasarLive free-to-use templates background & transit videos
