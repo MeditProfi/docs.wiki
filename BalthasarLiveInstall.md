@@ -1,6 +1,6 @@
-### VIDI Playout BalthasarLive install
+# VIDI Playout BalthasarLive install
 
-#### Install Template/Fill engine server
+## Install Template/Fill engine server
 * Install stock [CasparCG 2.0.7](http://www.casparcg.com/download) on Windows 7 server (e.g. in C:\Server)
 
 
@@ -30,7 +30,31 @@
     macro audio init
     ```
 
-#### Install BalthasarLive Director server
+## Install IP-Streams Multiview server
+
+To receive and playout LIVE streams with VIDI Playout BalthasarLive Director you will need:
+* one or more [nginx](http://nginx.org/) servers with [nginx-rtmp-module](https://github.com/arut/nginx-rtmp-module), configured to allow publishing on certain RTMP applications
+* [VIDI IP-Streams Multiview server](https://github.com/MeditProfi/IPStreamsMultiview), allowing simultaneous preview and control of all incoming IP streams within comprehensive web-based multi-viewer interface with predefined slots for each stream.
+
+You can use any Linux distro you like, but at the moment this manual covers CentOS 6.x install only.
+
+
+* download, build and install [nginx](http://nginx.org/) with [nginx-rtmp-module](https://github.com/arut/nginx-rtmp-module), or use provided [binary RPM](http://yum.meditprofi.ru/EL/6/x86_64/nginx-rtmp-1.8.0-1.el6.mp.x86_64.rpm) for CentOS-6.x. We tested nginx-1.8.0 for this purpose.
+
+
+* clone [VIDI IP-Streams Multiview server](https://github.com/MeditProfi/IPStreamsMultiview) repository and place it into `/srv/www/multiview` folder on your nginx-rtmp server
+
+
+* use provided `/srv/www/multiview/nginx_conf_exapmle/srv-1/` configuration example to configure your nginx-rtmp instance
+
+
+* alter `/srv/www/multiview/server/mvw-server.json` configuration file – make sure __Servers__ keys correspond to your nginx-rtmp server FQDN or IP-address
+
+
+* install `/srv/www/multiview/conf/etc/init.d/mvw-server` to `/etc/init.d/` and enable `mvw-server` service autostart
+
+
+## Install BalthasarLive Director server
 
 For VIDI Playout BalthasarLive Director server you'll need CentOS-6.x. You can use any Linux distro you like, but at the moment this manual covers CentOS 6.x install only.
 
@@ -93,15 +117,29 @@ For VIDI Playout BalthasarLive Director server you'll need CentOS-6.x. You can u
 
 * copy `btlctl/redist/nginx/conf.d/baltasar_ctl_locations` to `/etc/nginx/conf.d/baltasar_ctl_locations` and include it into your nginx http {...} config section of the default server.
 
-  Add the following location proxy_pass to `/etc/nginx/conf.d/baltasar_ctl_locations` and point it to your nginx-rtmp-module servers' /stat page. It would look something like:
+  Add the following location proxy_pass to `/etc/nginx/conf.d/baltasar_ctl_locations` and point it to your IP-Streams Multiview /stat page. It would look something like this:
   ```
   location /btlctl/stat {
       allow all;
-      proxy_pass          http://your.nginx-rtmp-module.server/stat; 
-      proxy_set_header    X-Real-IP $remote_addr;
-      proxy_redirect      off;
+      gzip off;
+      add_header            Cache-Control no-cache;
+      proxy_http_version    1.1;
+      proxy_pass            http://nginx-rtmp.server.fqdn/mvw/stat; 
+      proxy_set_header      Upgrade $http_upgrade;
+      proxy_set_header      Connection $connection_upgrade;
+      proxy_set_header      X-Real-IP $remote_addr;
+      proxy_redirect        off;
       proxy_connect_timeout 3s;
-      proxy_read_timeout  5s;
+      proxy_read_timeout    5s;
+      break;
+  }  
+  ```
+
+Add another location proxy_pass to `/etc/nginx/conf.d/baltasar_ctl_locations` to use IP-Streams Multiview configuration for streams mapping:
+  ```
+  location /btlctl/app/config.rtmp.json {
+      proxy_pass            http://nginx-rtmp.server.fqdn/mvw/js/bcmeMultiStreamPlayer/config.json; 
+      proxy_redirect        off;
   }  
   ```
 
@@ -110,11 +148,13 @@ For VIDI Playout BalthasarLive Director server you'll need CentOS-6.x. You can u
   service nginx restart
   ```
 
-#### Configuration
+### Configuration
 
-Change VIDI Playout BalthasarLive Director configuration file at `/var/www/btlctl/btlctl.config.json`. You'll have at least change `template_engines` and `fill_engines` sections with the correct `host` and `port` values for your CasparCG servers and AMCP ports
+* Change VIDI Playout BalthasarLive Director configuration file at `/var/www/btlctl/btlctl.config.json`. You'll have at least change `template_engines` and `fill_engines` sections with the correct `host` and `port` values for your CasparCG servers and AMCP ports
 
-#### Start/Stop BalthasarLive Director server
+* Change UI configuration file at `/var/www/btlctl/app/config.json`
+
+### Start/Stop BalthasarLive Director server
 
 * To start VIDI Playout BalthasarLive Director server:
   ```
